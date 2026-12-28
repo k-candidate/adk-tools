@@ -1,0 +1,43 @@
+import os
+import sys
+sys.path.append("..")
+import google.cloud.logging
+from callback_logging import log_query_to_model, log_model_response
+from dotenv import load_dotenv
+
+from google.adk import Agent
+from google.adk.models import Gemini
+from google.genai import types
+
+RETRY_OPTIONS = types.HttpRetryOptions(initial_delay=1, max_delay=3, attempts=30)
+
+from .tools import get_date
+
+# Add the VertexAiSearchTool import below
+from google.adk.tools import VertexAiSearchTool
+
+load_dotenv()
+cloud_logging_client = google.cloud.logging.Client()
+cloud_logging_client.setup_logging()
+
+# Create your vertexai_search_tool and update its path below
+vertexai_search_tool = VertexAiSearchTool(
+    search_engine_id="projects/qwiklabs-gcp-01-0edf5e555f6e/locations/global/collections/default_collection/engines/planet-search-app_1798483442675"
+)
+
+root_agent = Agent(
+    # A unique name for the agent.
+    name="root_agent",
+    # The Large Language Model (LLM) that agent will use.
+    model=Gemini(model=os.getenv("MODEL"), retry_options=RETRY_OPTIONS),
+    # A short description of the agent's purpose, so other agents
+    # in a multi-agent system know when to call it.
+    description="Answer questions using your data store access.",
+    # Instructions to set the agent's behavior.
+    instruction="You analyze new planet discoveries and engage with the scientific community on them.",
+    # Callbacks to log the request to the agent and its response.
+    before_model_callback=log_query_to_model,
+    after_model_callback=log_model_response,
+    # Add the tools instructed below
+    tools=[vertexai_search_tool, get_date]
+)
